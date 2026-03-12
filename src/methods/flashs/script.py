@@ -25,22 +25,13 @@ coords = adata.obsm['spatial']
 X = adata.layers['counts']
 
 # Use raw counts with multi-kernel Cauchy combination.
-# adjustment='none' because ranking relies on the composite score.
 model = FlashS(adjustment='none', random_state=42)
 
 result = model.fit_test(coords, X, gene_names=list(adata.var_names))
 
-# Composite score: normalized effect size + normalized -log10(p)
-es = result.effect_size
-logp = -np.log10(np.clip(result.pvalues, 1e-300, 1))
-
-es_norm = (es - es.min()) / (es.max() - es.min() + 1e-10)
-logp_norm = (logp - logp.min()) / (logp.max() - logp.min() + 1e-10)
-combined = es_norm + logp_norm
-
-# Map back to input gene order (handles filtered genes)
-gene_to_score = dict(zip(result.gene_names, combined))
-scores = [gene_to_score.get(gene, 0.0) for gene in adata.var_names]
+# Use effect size as the default ranking output.
+# Result arrays are aligned with the input gene order (adata.var_names).
+scores = result.effect_size
 
 df = pd.DataFrame({
     'feature_id': list(adata.var_names),
